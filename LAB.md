@@ -1,14 +1,14 @@
 # LAB | Terraform: Two Engineers, One State
 
+**In short:** Terraform remembers what it built in a file called the *state*, which by default sits on one person's laptop. You move it to a shared, locked place in S3, watch the lock stop a second person, and undo a bad change.
+
+| You start with | You finish with |
+|----------------|-----------------|
+| a small Terraform project (three settings) whose state is on your disk | the state in a versioned, encrypted S3 bucket with locking, a bad apply rolled back, and a clean teardown |
+
 ## The situation
 
-Today is your pairing session with Inês, the senior engineer who will be your mentor. Inês shares the screen and says, a little embarrassed:
-
-> *"Last Thursday, Marco and I both ran `terraform apply` from our laptops, on the same afternoon. Each of us had a `terraform.tfstate` file on our own disk. Mine said the cache time was 300 seconds. His said it had been changed. We overwrote each other's work and neither of us noticed until the staging settings were wrong. Let's make sure it can never happen again. I'll ask questions, you drive."*
-
-Terraform keeps a file, the **state**, that records what it believes exists. It is the most important file in the project and, by default, it lives on one person's disk. In this session you will move it somewhere safe and shared, watch the lock stop a second engineer, survive a bad apply, and prove that the setup works.
-
-The thing under management is deliberately tiny: three Clippy settings in the AWS parameter store (free). The lesson is not the resource, it is the state.
+Today you pair with Inês, a senior engineer. Last Thursday, Inês and Marco both ran `terraform apply` from their own laptops, each with their own state file, and overwrote each other's work without noticing. *"Let's make sure it can never happen again. I'll ask questions, you drive."*
 
 > **Your mission**
 > - Create a **state bucket** that is versioned, encrypted and private
@@ -66,7 +66,7 @@ in `us-east-1`. Your **handle** is your IAM user name in lowercase (`.lab/handle
 
 ## Part 2 - Move the state
 
-Open `terraform/main.tf`. The `TODO` marks the place for the backend. Add a `backend "s3"` block with:
+Open `terraform/main.tf` with `nano terraform/main.tf` (`Ctrl+O`, `Enter` saves, `Ctrl+X` closes). The `TODO` marks the place for the backend. Add a `backend "s3"` block with:
 
 - the bucket from Part 1 (**the name must be literal**: backend blocks cannot use variables), and a `key` of your choice, for example `clippy/staging/terraform.tfstate`;
 - `region = "us-east-1"` and `encrypt = true`;
@@ -119,7 +119,7 @@ You will see a second object next to the state, ending in `.tflock`. That object
 Marco has a new idea: caching for three seconds "will make it faster". In `terraform/main.tf` change `cache_ttl` from `"300"` to `"3"`, run `terraform apply`, and confirm with `aws ssm get-parameter --name /clippy/<your handle>/staging/cache_ttl`. The real world is now wrong, and so is the latest state. Inês asks you to put things back, **starting from the state**.
 
 1. List the versions of the state object (`aws s3api list-object-versions`, as before). Which one is the state from **before** the bad apply?
-2. Download that version: `aws s3api get-object --bucket ... --key ... --version-id <id> old.tfstate`.
+2. Download that version: `aws s3api get-object --bucket ... --key ... --version-id <id> old.tfstate` (put in the real bucket, key and version id, without the `<` `>`).
 3. Upload it as the current version: `aws s3api put-object --bucket ... --key ... --body old.tfstate`. This creates a **new** version, it does not rewrite history. (`old.tfstate` is ignored by git.)
 
 > **Predict** The restored state says `cache_ttl` is 300. The real parameter is still 3. If you now put `"300"` back in `main.tf` and run `terraform plan`, will Terraform report no changes? Decide first, then run it.
