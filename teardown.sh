@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Destroys the parameters, then empties and deletes the state bucket. Run with: ./teardown.sh
+export AWS_DEFAULT_REGION=us-east-1 AWS_REGION=us-east-1   # this lab lives in us-east-1, whatever your CLI default is
 set -u
 cd "$(dirname "$0")"
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text 2>/dev/null) || { echo "No working AWS credentials." >&2; exit 1; }

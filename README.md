@@ -48,6 +48,18 @@ Today you pair with Inês, a senior engineer. Last Thursday, Inês and Marco bot
 
 <p align="center"><img src="assets/divider.svg" alt="" width="100%"></p>
 
+## Words you will meet
+
+| Word | In plain words |
+|------|----------------|
+| **state** | the file where Terraform remembers what it built |
+| **backend** | where the state is kept: on your disk by default, or in S3 so the whole team shares it |
+| **lock** | a marker that says "somebody is applying right now", so two people cannot change the state at once |
+| **versioning** | S3 keeps every older copy of a file, so a bad write can be undone |
+| **force-unlock** | removes a lock that was left behind. Dangerous if the other person is really still working |
+
+<p align="center"><img src="assets/divider.svg" alt="" width="100%"></p>
+
 ## Part 0 - Warm-up: the state on your own disk
 
 Fork this repository and clone your fork. The Terraform code is in `terraform/`. Run:
@@ -88,6 +100,23 @@ in `us-east-1`. Your **handle** is your IAM user name in lowercase (`.lab/handle
 - **default encryption** on (SSE-S3 is enough);
 - all four **public access block** options on.
 
+<details>
+<summary>Show the commands for the bucket</summary>
+
+```bash
+B=clippy-tfstate-$(.lab/handle.sh)-$(aws sts get-caller-identity --query Account --output text)
+aws s3api create-bucket --bucket $B --region us-east-1
+aws s3api put-bucket-versioning --bucket $B --versioning-configuration Status=Enabled
+aws s3api put-bucket-encryption --bucket $B --server-side-encryption-configuration \
+  '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
+aws s3api put-public-access-block --bucket $B --public-access-block-configuration \
+  BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+```
+
+(In `us-east-1` you must **not** pass a `LocationConstraint`; every other region needs one.)
+
+</details>
+
 > [!NOTE]
 > **Think** Inês asks the classic question: *"Why can't Terraform create this bucket in the same configuration that uses it as a backend?"* Answer in your own words. This is the chicken and egg problem of remote state. What are two ways teams solve it?
 
@@ -100,6 +129,23 @@ Open `terraform/main.tf` with `nano terraform/main.tf` (`Ctrl+O`, `Enter` saves,
 - the bucket from Part 1 (**the name must be literal**: backend blocks cannot use variables), and a `key` of your choice, for example `clippy/staging/terraform.tfstate`;
 - `region = "us-east-1"` and `encrypt = true`;
 - **native locking**: `use_lockfile = true`. (Older guides use a DynamoDB table for this. With Terraform 1.10 or newer you do not need one: the lock is a small object in the same bucket.)
+
+<details>
+<summary>Show the shape of the backend block</summary>
+
+It goes inside the `terraform { ... }` block, where the `TODO` is. Replace the bucket name with your own, written out in full:
+
+```hcl
+backend "s3" {
+  bucket       = "clippy-tfstate-YOURHANDLE-YOURACCOUNTID"
+  key          = "clippy/staging/terraform.tfstate"
+  region       = "us-east-1"
+  encrypt      = true
+  use_lockfile = true
+}
+```
+
+</details>
 
 Then migrate:
 
