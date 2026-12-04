@@ -172,6 +172,8 @@ Delete the old local state file, so nobody is tempted to use it: `rm -f terrafor
 
 Now reproduce Thursday, safely. Use two terminals in the same folder.
 
+Open a second terminal (on WSL, a second Ubuntu window; on OrbStack, a second `orb` shell; a second tab of your terminal app works too) and go to the lab folder in both.
+
 In **terminal A**, run `terraform -chdir=terraform apply` and **do not answer** the confirmation prompt. Terraform is holding the lock while it waits for you.
 
 In **terminal B**, run the same command.
